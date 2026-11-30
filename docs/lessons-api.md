@@ -40,15 +40,15 @@ sends `Authorization: Bearer <token>` when its token provider is configured.
 The following fields are supported by the mobile schema based on the backend
 seed and website lesson types:
 
-| Field                 | Mobile type                    | Evidence or limitation                                                                                                                     |
-| --------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `startFen`            | `string`                       | Present in the backend seed and website lesson data.                                                                                       |
-| `name`                | `string`                       | Present in the backend route fixture and website lesson data.                                                                              |
-| `info`                | `string`                       | Present in the backend seed and website lesson data.                                                                                       |
-| `solution`            | `string \| null`               | Website scenarios include string and `null` values.                                                                                        |
-| `goal`                | `Goal \| null`                 | Structured goals per the website types. The local demo seed may send a numeric placeholder (e.g. `1`), which the mapper turns into `null`. |
-| `opponentConstraints` | `OpponentConstraint[] \| null` | Typed from the website union.                                                                                                              |
-| `maxMoves`            | `number \| null`               | Present in the backend seed.                                                                                                               |
+| Field                 | Mobile type                    | Evidence or limitation                                                                                                                             |
+| --------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `startFen`            | `string`                       | Present in the backend seed and website lesson data.                                                                                               |
+| `name`                | `string`                       | Present in the backend route fixture and website lesson data.                                                                                      |
+| `info`                | `string`                       | Present in the backend seed and website lesson data.                                                                                               |
+| `solution`            | `string \| null`               | Website scenarios include string and `null` values.                                                                                                |
+| `goal`                | `Goal \| null`                 | Structured goals per the website types. The schema converts the known local seed placeholder `1` to `null` before checking the solution/goal rule. |
+| `opponentConstraints` | `OpponentConstraint[] \| null` | Typed from the website union.                                                                                                                      |
+| `maxMoves`            | `number \| null`               | Present in the backend seed.                                                                                                                       |
 
 The response does not provide the request's `piece` or `lessonNum` since those are only used to locate the lesson. These
 values are not included in the mapped `Lesson` type.
@@ -85,7 +85,7 @@ in-memory MongoDB.
 
 The mobile gateway tests cover URL encoding, structured and numeric goals, response validation, request failures, and the fake gateway.
 
-NOTE: The local demo seed may return numeric `"goal": 1`; the mobile mapper treats it as a placeholder and maps it to `null`.
+NOTE: The local demo seed may return numeric `"goal": 1`. The response schema converts this known placeholder to `null` before checking that exactly one of `solution` and `goal` is non-null. Other numeric goals remain invalid; the app's goal type stays `Goal | null`.
 
 ### Lesson 1
 

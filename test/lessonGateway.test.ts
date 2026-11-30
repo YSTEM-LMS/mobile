@@ -48,6 +48,55 @@ describe('Lesson Gateway', () => {
     });
   });
 
+  it.each([
+    [1, 'Introduction', 'e2e4'],
+    [2, 'Challenge', 'd2d4'],
+  ])(
+    'loads seeded lesson %s by normalizing its goal placeholder',
+    async (lessonNumber, name, solution) => {
+      const client = createClient({
+        startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        name,
+        info: 'Local demo lesson.',
+        solution,
+        goal: 1,
+        opponentConstraints: [],
+        maxMoves: 10,
+        moves: [],
+      });
+
+      await expect(
+        createApiLessonGateway(client).getLesson({
+          piece: 'Knight - It moves in an L shape',
+          lessonNumber: Number(lessonNumber),
+        }),
+      ).resolves.toMatchObject({ name, solution, goal: null });
+    },
+  );
+
+  it.each([2, 'CAPTURE'])(
+    'rejects an unsupported goal value %s',
+    async (goal) => {
+      await expect(
+        createApiLessonGateway(
+          createClient({ ...sanitizedLessonResponseFixture, goal }),
+        ).getLesson(request),
+      ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    },
+  );
+
+  it('rejects a placeholder goal without a solution', async () => {
+    await expect(
+      createApiLessonGateway(
+        createClient({
+          ...sanitizedLessonResponseFixture,
+          solution: null,
+          goal: 1,
+        }),
+      ).getLesson(request),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+
   it('accepts a free-play lesson response with a structured goal', async () => {
     await expect(
       createApiLessonGateway(

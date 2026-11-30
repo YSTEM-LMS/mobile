@@ -61,8 +61,12 @@ export const LessonResponseSchema = z
     name: z.string().trim().min(1),
     info: z.string(),
     solution: z.string().nullable(),
-    // Goals are optional structured rules in the website lesson model.
-    goal: goalSchema.nullable(),
+    // The local seed uses 1 as a placeholder, not a goal rule. Normalize it
+    // before checking that the lesson has either a solution or a real goal.
+    goal: z.preprocess(
+      (value) => (value === 1 ? null : value),
+      goalSchema.nullable(),
+    ),
     opponentConstraints: z.array(opponentConstraintSchema).optional(),
     maxMoves: z.number().int().nonnegative().optional(),
   })
