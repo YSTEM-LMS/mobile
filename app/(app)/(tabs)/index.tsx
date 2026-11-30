@@ -180,7 +180,7 @@ export default function HomeRoute() {
           onPress={() =>
             router.push({
               pathname: '/lesson-detail',
-              params: { piece: 'rook', id: '2' },
+              params: { piece: 'Rook - It moves in straight lines', lessonNumber: '2' },
             } as never)
           }
           style={({ pressed }) => [
