@@ -207,6 +207,50 @@ describe('ChessBoard_component', () => {
     },
   );
 
+  test('Drag target highlighting disappears when a gesture is canceled', async () => {
+    const pan = jest.spyOn(Gesture, 'Pan');
+    const onMove = jest.fn();
+    const screen = render(
+      <ChessBoard_component fen={STARTING_FEN} onMove={onMove} />,
+    );
+    fireEvent(screen.getByTestId('chessboard-grid'), 'layout', {
+      nativeEvent: { layout: { width: 320 } },
+    });
+    const gesture = pan.mock.results.at(-1)?.value as PanGesture;
+    await act(async () => {
+      gesture.handlers.onBegin?.(gesturePoint(180, 260));
+      gesture.handlers.onStart?.(gesturePoint(180, 260));
+    });
+    expect(screen.getByTestId('chessboard-hover').props.pointerEvents).toBe(
+      'none',
+    );
+    await act(async () => {
+      gesture.handlers.onUpdate?.({
+        ...gesturePoint(180, 180),
+        translationX: 0,
+        translationY: -80,
+      });
+      gesture.handlers.onFinalize?.(gesturePoint(180, 180), false);
+    });
+    expect(screen.queryByTestId('chessboard-hover')).toBeNull();
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  test('Parent position updates render the destination even in read-only mode', () => {
+    const screen = render(<ChessBoard_component fen={STARTING_FEN} disabled />);
+    fireEvent(screen.getByTestId('chessboard-grid'), 'layout', {
+      nativeEvent: { layout: { width: 320 } },
+    });
+    screen.rerender(
+      <ChessBoard_component
+        fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        disabled
+      />,
+    );
+    expect(screen.getByLabelText('White p on e4')).toBeTruthy();
+    expect(screen.queryByLabelText('White p on e2')).toBeNull();
+  });
+
   test('Disabled mode prevents moves', () => {
     const onMove = jest.fn();
 
