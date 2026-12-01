@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ChessBoard_component } from '@/components/chess/Chessboard-component';
 import { InlineError } from '@/components/feedback/InlineError';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -30,6 +29,9 @@ import {
   spacing,
 } from '@/design/tokens';
 import { useLesson } from '@/features/lessons/hooks/useLesson';
+
+import { useSaveLessonCompletion } from '@/features/lessons/hooks/useLessonProgress';
+import { LessonExerciseBoard } from '@/features/lessons/exercise/LessonExerciseBoard';
 
 type Step = {
   id: string;
@@ -154,6 +156,7 @@ export default function LessonDetailRoute() {
       ? { piece: rawPiece, lessonNumber: parsedLessonNumber }
       : null;
   const lessonQuery = useLesson(request);
+  const saveCompletion = useSaveLessonCompletion();
   const displayPiece = rawPiece ?? 'Lesson';
   const steps = STEPS_BY_PIECE[displayPiece] ?? DEFAULT_STEPS;
   const [step, setStep] = useState(0);
@@ -323,11 +326,12 @@ export default function LessonDetailRoute() {
         showsVerticalScrollIndicator={false}
       >
         {/* ── Board ──────────────────────────────── */}
-        <View style={s.boardWrap}>
-          <View style={s.boardWrap}>
-            <ChessBoard_component fen={lessonQuery.data.startFen} disabled />
-          </View>
-        </View>
+        <LessonExerciseBoard
+          lesson={request}
+          startFen={lessonQuery.data.startFen}
+          solution={lessonQuery.data.solution}
+          onComplete={saveCompletion.mutateAsync}
+        />
 
         {/* ── Content ────────────────────────────── */}
         <Animated.View style={[s.panel, { opacity: fadeAnim }]}>
