@@ -36,7 +36,7 @@ Space-separated **coordinate moves**, for example `e2e4` or `a7a8q`.
   `phase: 'error'` with a code and a readable message, and the board is
   disabled.
 
-Not used: `goal`, `opponentConstraints`, `maxMoves`, `moves`.
+Not used: `goal`, `opponentConstraints`, `maxMoves`. (`moves` is no longer part of the mobile lesson model.)
 
 ## Returned values
 
@@ -90,15 +90,15 @@ student out.
 
 ## Dependencies
 
-- #15 (chessboard) and #41 (lesson data layer), both merged.
-- The numeric `goal` placeholder fix in the lesson schema and mapper.
-  Learn and Lesson Detail: branch `feat(lessons)/load-lessons`.
-- Lesson completion progress adapter: branch `feat/lesson-completion-progress`,
-  PR #<52>.
-- The controller's own tests do not need either of them.
+- #15 (chessboard), #41 (lesson data layer), #55 (Learn and Lesson Detail) and
+  #52 (lesson completion progress adapter), all merged.
+- The controller's own tests do not need any of them: they use fixtures and
+  mocks.
 
 ## Verification
 
-Covered by unit tests with fixtures and one real demo record. **Not yet
-verified** against a lesson loaded through the real gateway on the combined
-branch.
+Covered by unit tests with fixtures and mocks. Also run in the app on an
+Android emulator against a local backend, using the demo seed plus hand-added
+Knight records (placeholder coordinate answers), including saving through the
+progress adapter. **No real YSTEM lesson content has been verified.** Real
+lessons may use SAN or PGN solutions, which are not supported yet.
