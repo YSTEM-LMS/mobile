@@ -1,4 +1,4 @@
-import { act, render, fireEvent } from '@testing-library/react-native';
+import { act, render, fireEvent, within } from '@testing-library/react-native';
 import { ChessBoard_component } from '@/components/chess/Chessboard-component';
 import { StyleSheet } from 'react-native';
 import {
@@ -71,6 +71,41 @@ describe('ChessBoard_component', () => {
     expect(squares).toHaveLength(64);
     expect(squares[0].props.accessibilityLabel).toBe('Chess square h1');
     expect(squares[63].props.accessibilityLabel).toBe('Chess square a8');
+  });
+
+  test.each([
+    ['white', 'a8', '8', 'h1', 'h'],
+    ['black', 'h1', '1', 'a8', 'a'],
+  ] as const)(
+    'Coordinates stay inside the edge squares in %s orientation',
+    (orientation, rankSquare, rank, fileSquare, file) => {
+      const screen = render(
+        <ChessBoard_component fen={STARTING_FEN} orientation={orientation} />,
+      );
+      expect(screen.getAllByTestId(/^rank-label-/)).toHaveLength(8);
+      expect(screen.getAllByTestId(/^file-label-/)).toHaveLength(8);
+      const rankLabel = within(
+        screen.getByLabelText(`Chess square ${rankSquare}`),
+      ).getByTestId(`rank-label-${rankSquare}`);
+      const fileLabel = within(
+        screen.getByLabelText(`Chess square ${fileSquare}`),
+      ).getByTestId(`file-label-${fileSquare}`);
+      expect(rankLabel.props.children).toBe(rank);
+      expect(fileLabel.props.children).toBe(file);
+      expect(rankLabel.props.pointerEvents).toBe('none');
+      expect(fileLabel.props.pointerEvents).toBe('none');
+      expect(StyleSheet.flatten(rankLabel.props.style).color).toBe('#B58863');
+      expect(StyleSheet.flatten(fileLabel.props.style).color).toBe('#B58863');
+    },
+  );
+
+  test('Coordinates can be hidden without hiding squares or pieces', () => {
+    const screen = render(
+      <ChessBoard_component fen={STARTING_FEN} labels={false} />,
+    );
+    expect(screen.queryAllByTestId(/^(rank|file)-label-/)).toHaveLength(0);
+    expect(screen.getAllByLabelText(/^Chess square /)).toHaveLength(64);
+    expect(screen.getByLabelText('White p on e2')).toBeTruthy();
   });
 
   test('Selecting a piece highlights legal destinations', () => {

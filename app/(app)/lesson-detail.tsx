@@ -519,11 +519,6 @@ const s = StyleSheet.create({
   boardWrap: {
     width: '100%',
     aspectRatio: 1,
-    borderRadius: radii.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: palette.border,
-    ...SHADOW,
   },
 
   /* Panel */

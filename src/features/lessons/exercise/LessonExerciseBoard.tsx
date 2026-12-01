@@ -4,7 +4,7 @@ import { ChessBoard_component } from '@/components/chess/Chessboard-component';
 import { InlineError } from '@/components/feedback/InlineError';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { palette, radii, spacing } from '@/design/tokens';
+import { spacing } from '@/design/tokens';
 import type { LessonRequest } from '@/features/lessons/api/lesson.types';
 
 import { useLessonExercise } from './useLessonExercise';
@@ -89,12 +89,8 @@ export function LessonExerciseBoard({
 
 const styles = StyleSheet.create({
   container: { gap: spacing.md },
-  // Same dark wrapper as the computer-game screen: the board's labels are
-  // light-coloured and need a dark surface behind them.
   boardWrap: {
-    borderRadius: radii.sm,
-    overflow: 'hidden',
-    backgroundColor: palette.ink,
+    width: '100%',
   },
   feedback: { gap: spacing.sm },
 });

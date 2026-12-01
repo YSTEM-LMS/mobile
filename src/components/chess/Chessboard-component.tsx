@@ -9,7 +9,7 @@ import Animated, {
 import { SvgXml } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { standardPieces } from '@/assets/chess-pieces/standard';
-import { fontWeights, radii, spacing } from '@/design/tokens';
+import { spacing } from '@/design/tokens';
 
 type ChessBoardProps = {
   fen: string;
@@ -243,16 +243,6 @@ export function ChessBoard_component({
 
   return (
     <View style={styles.wrap}>
-      {/* Rank labels */}
-      {labels && (
-        <View style={styles.rankLabels}>
-          {ranks.map((rank) => (
-            <Text key={rank} style={styles.rankLabel}>
-              {rank}
-            </Text>
-          ))}
-        </View>
-      )}
       {/* Actual board */}
       <View style={styles.boardContainer}>
         <GestureDetector gesture={pan}>
@@ -311,6 +301,34 @@ export function ChessBoard_component({
                       style={styles.legalMoveDot}
                     />
                   )}
+                  {labels && column === 0 && (
+                    <Text
+                      testID={`rank-label-${square}`}
+                      accessible={false}
+                      pointerEvents="none"
+                      style={[
+                        styles.coordinate,
+                        styles.rankLabel,
+                        { color: isDark ? '#F0D9B5' : '#B58863' },
+                      ]}
+                    >
+                      {square[1]}
+                    </Text>
+                  )}
+                  {labels && row === 7 && (
+                    <Text
+                      testID={`file-label-${square}`}
+                      accessible={false}
+                      pointerEvents="none"
+                      style={[
+                        styles.coordinate,
+                        styles.fileLabel,
+                        { color: isDark ? '#F0D9B5' : '#B58863' },
+                      ]}
+                    >
+                      {square[0]}
+                    </Text>
+                  )}
                 </Pressable>
               );
             })}
@@ -333,17 +351,6 @@ export function ChessBoard_component({
             )}
           </View>
         </GestureDetector>
-        {/* File labels */}
-
-        {labels && (
-          <View style={styles.fileRow}>
-            {files.map((file) => (
-              <Text key={file} style={styles.fileLabel}>
-                {file}
-              </Text>
-            ))}
-          </View>
-        )}
       </View>
     </View>
   );
@@ -352,25 +359,10 @@ export function ChessBoard_component({
 const styles = StyleSheet.create({
   wrap: {
     width: '100%',
-    //aspectRatio: 1,
-    flexDirection: 'row',
-  },
-
-  rankLabels: {
-    justifyContent: 'space-around',
-    paddingRight: 4,
-    paddingBottom: 18,
-  },
-
-  rankLabel: {
-    fontSize: 9,
-    color: 'rgba(255,255,255,0.5)',
-    fontWeight: fontWeights.bold,
-    textAlign: 'center',
   },
 
   boardContainer: {
-    flex: 1,
+    width: '100%',
   },
 
   board: {
@@ -379,7 +371,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     overflow: 'hidden',
-    borderRadius: radii.md,
   },
 
   square: {
@@ -429,19 +420,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.35)',
   },
 
-  fileRow: {
-    width: '100%',
-    flexDirection: 'row',
-    height: 18,
-  },
-
-  fileLabel: {
-    flex: 1,
+  coordinate: {
+    position: 'absolute',
     fontSize: 9,
-    color: 'rgba(255,255,255,0.5)',
-    fontWeight: fontWeights.bold,
-    textAlign: 'center',
-    paddingTop: 4,
+    lineHeight: 11,
+    fontWeight: '400',
+    includeFontPadding: false,
+  },
+  rankLabel: { top: 2, left: 2 },
+  fileLabel: {
+    bottom: 1,
+    right: 3,
   },
 
   errorContainer: {
