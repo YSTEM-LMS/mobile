@@ -3,20 +3,6 @@ import type { Goal } from './lesson.types';
 
 const pieceSymbolSchema = z.enum(['p', 'n', 'b', 'r', 'q', 'k']);
 
-const moveSchema = z
-  .object({
-    from: z.string().min(1),
-    to: z.string().min(1),
-    promotion: z.string().optional(),
-    piece: z.string().optional(),
-    captured: z.string().optional(),
-    flags: z.string().optional(),
-    computerMove: z.boolean().optional(),
-    username: z.string().optional(),
-    credentials: z.string().optional(),
-  })
-  .passthrough();
-
 const opponentConstraintSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('AVOID_SQUARES'), squares: z.array(z.string()) }),
   z.object({
@@ -69,18 +55,24 @@ export const LessonRequestSchema = z.object({
   lessonNumber: z.number().int().positive(),
 });
 
-export const LessonResponseSchema = z.object({
-  startFen: z.string().trim().min(1),
-  name: z.string().trim().min(1),
-  info: z.string(),
-  solution: z.string().nullish(),
-  // Goals are optional structured rules in the website lesson model. The
-  // numeric value in the backend seed is a placeholder, not a production form.
-  // It is accepted here and mapped to null in lesson.mapper.ts.
-  goal: z.union([goalSchema, z.number()]).nullish(),
-  opponentConstraints: z.array(opponentConstraintSchema).nullish(),
-  maxMoves: z.number().int().nonnegative().nullish(),
-  moves: z.array(moveSchema).nullish(),
-});
+export const LessonResponseSchema = z
+  .object({
+    startFen: z.string().trim().min(1),
+    name: z.string().trim().min(1),
+    info: z.string(),
+    solution: z.string().nullable(),
+    // The local seed uses 1 as a placeholder, not a goal rule. Normalize it
+    // before checking that the lesson has either a solution or a real goal.
+    goal: z.preprocess(
+      (value) => (value === 1 ? null : value),
+      goalSchema.nullable(),
+    ),
+    opponentConstraints: z.array(opponentConstraintSchema).optional(),
+    maxMoves: z.number().int().nonnegative().optional(),
+  })
+  .refine((lesson) => (lesson.solution !== null) !== (lesson.goal !== null), {
+    message: 'A lesson must have either a solution or a goal, but not both',
+    path: ['solution'],
+  });
 
 export type LessonResponse = z.infer<typeof LessonResponseSchema>;

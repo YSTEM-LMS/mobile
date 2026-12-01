@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LessonExerciseBoard } from '@/features/lessons/exercise/LessonExerciseBoard';
 import { InlineError } from '@/components/feedback/InlineError';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -30,7 +29,9 @@ import {
   spacing,
 } from '@/design/tokens';
 import { useLesson } from '@/features/lessons/hooks/useLesson';
+
 import { useSaveLessonCompletion } from '@/features/lessons/hooks/useLessonProgress';
+import { LessonExerciseBoard } from '@/features/lessons/exercise/LessonExerciseBoard';
 
 type Step = {
   id: string;
