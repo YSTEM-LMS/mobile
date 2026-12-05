@@ -642,9 +642,7 @@ const s = StyleSheet.create({
     gap: spacing.sm,
   },
   boardWrap: {
-    borderRadius: radii.sm,
-    overflow: 'hidden',
-    backgroundColor: palette.ink,
+    width: '100%',
   },
   errorWrap: { gap: spacing.sm },
   endedContent: {

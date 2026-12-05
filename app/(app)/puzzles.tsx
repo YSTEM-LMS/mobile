@@ -460,11 +460,7 @@ const s = StyleSheet.create({
     gap: spacing.md,
   },
   boardWrap: {
-    borderRadius: radii.md,
-    overflow: 'hidden',
-    backgroundColor: palette.ink,
-    padding: spacing.xs,
-    ...SHADOW,
+    width: '100%',
   },
   previewNote: {
     fontSize: fontSizes.caption,

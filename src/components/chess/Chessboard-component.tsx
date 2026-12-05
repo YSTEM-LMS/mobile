@@ -3,13 +3,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Chess, type PieceSymbol, type Square } from 'chess.js';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
+  withDelay,
+  withTiming,
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
 import { SvgXml } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { standardPieces } from '@/assets/chess-pieces/standard';
-import { fontWeights, radii, spacing } from '@/design/tokens';
+import { spacing } from '@/design/tokens';
+import { boardMotions, MOVE_ANIMATION_MS } from './boardMotion';
 
 type ChessBoardProps = {
   fen: string;
@@ -55,6 +59,52 @@ function PieceArtwork({ piece }: { piece: Piece }) {
     piece.type.toUpperCase()) as keyof typeof standardPieces;
   return <SvgXml xml={standardPieces[key]} width="100%" height="100%" />;
 }
+
+function SlidingPiece({
+  piece,
+  offsetX,
+  offsetY,
+  delay,
+  hidden,
+  motionKey,
+}: {
+  piece: Piece;
+  offsetX: number;
+  offsetY: number;
+  delay: number;
+  hidden: boolean;
+  motionKey: string;
+}) {
+  const offset = useSharedValue({ x: offsetX, y: offsetY });
+  useLayoutEffect(() => {
+    cancelAnimation(offset);
+    offset.set({ x: offsetX, y: offsetY });
+    if (offsetX || offsetY) {
+      offset.set(
+        withDelay(
+          delay,
+          withTiming({ x: 0, y: 0 }, { duration: MOVE_ANIMATION_MS }),
+        ),
+      );
+    }
+    return () => cancelAnimation(offset);
+  }, [offset, offsetX, offsetY, delay, motionKey]);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: offset.get().x }, { translateY: offset.get().y }],
+  }));
+  return (
+    <Animated.View
+      accessible
+      accessibilityRole="image"
+      pointerEvents="none"
+      style={[styles.piece, animatedStyle, hidden && styles.hiddenPiece]}
+      accessibilityLabel={`${piece.color === 'w' ? 'White' : 'Black'} ${piece.type} on ${piece.square}`}
+    >
+      <PieceArtwork piece={piece} />
+    </Animated.View>
+  );
+}
+
 export function ChessBoard_component({
   fen,
   orientation = 'white',
@@ -68,6 +118,38 @@ export function ChessBoard_component({
   const [internalSelectedSquare, setInternalSelectedSquare] =
     useState<Square | null>(null);
   const [size, setSize] = useState(0);
+  const [position, setPosition] = useState({
+    fen,
+    before: null as string | null,
+    orientation,
+    size,
+  });
+  if (
+    position.fen !== fen ||
+    position.orientation !== orientation ||
+    position.size !== size
+  ) {
+    setPosition({
+      fen,
+      before:
+        position.orientation === orientation && position.size === size
+          ? position.fen
+          : null,
+      orientation,
+      size,
+    });
+  }
+  const motions = useMemo(
+    () => boardMotions(position.before, fen),
+    [position.before, fen],
+  );
+  const [dropOrigin, setDropOrigin] = useState<{
+    fen: string;
+    from: Square;
+    to: Square;
+    x: number;
+    y: number;
+  } | null>(null);
   const [drag, setDrag] = useState<{
     from: Square;
     context: DragContext;
@@ -77,6 +159,12 @@ export function ChessBoard_component({
     context: DragContext;
   } | null>(null);
   const translation = useSharedValue({ x: 0, y: 0 });
+  const hoverIndex = useSharedValue(-1);
+  const hoverStyle = useAnimatedStyle(() => ({
+    opacity: hoverIndex.get() >= 0 ? 1 : 0,
+    left: (Math.max(hoverIndex.get(), 0) % 8) * (size / 8),
+    top: Math.floor(Math.max(hoverIndex.get(), 0) / 8) * (size / 8),
+  }));
   const dragStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: translation.get().x },
@@ -173,10 +261,22 @@ export function ChessBoard_component({
   const finishDrag = useCallback(
     (from: Square, startedOn: DragContext, to: Square | undefined) => {
       setDrag(null);
-      if (to && latest.current.contextMatches(startedOn))
-        latest.current.submitMove(from, to);
+      if (
+        to &&
+        latest.current.contextMatches(startedOn) &&
+        latest.current.submitMove(from, to)
+      ) {
+        const offset = translation.get();
+        setDropOrigin({
+          fen: startedOn.fen,
+          from,
+          to,
+          x: offset.x,
+          y: offset.y,
+        });
+      }
     },
-    [],
+    [translation],
   );
 
   const movableSquares = board
@@ -203,13 +303,17 @@ export function ChessBoard_component({
     // eslint-disable-next-line react-hooks/refs
     .onStart(() => {
       const touch = initialTouch.get();
+      hoverIndex.set(touch ? squares.indexOf(touch.from) : -1);
       if (touch) scheduleOnRN(startDrag, touch.from, touch.context);
     })
-    .onUpdate(({ translationX, translationY }) => {
+    .onUpdate(({ x, y, translationX, translationY }) => {
       translation.set({ x: translationX, y: translationY });
+      const target = squareAt(x, y, size, squares);
+      hoverIndex.set(target ? squares.indexOf(target) : -1);
     })
     // eslint-disable-next-line react-hooks/refs
     .onFinalize(({ x, y }, success) => {
+      hoverIndex.set(-1);
       const touch = initialTouch.get();
       initialTouch.set(null);
       if (touch) {
@@ -243,16 +347,6 @@ export function ChessBoard_component({
 
   return (
     <View style={styles.wrap}>
-      {/* Rank labels */}
-      {labels && (
-        <View style={styles.rankLabels}>
-          {ranks.map((rank) => (
-            <Text key={rank} style={styles.rankLabel}>
-              {rank}
-            </Text>
-          ))}
-        </View>
-      )}
       {/* Actual board */}
       <View style={styles.boardContainer}>
         <GestureDetector gesture={pan}>
@@ -268,6 +362,13 @@ export function ChessBoard_component({
               const isDark = (row + column) % 2 === 1;
 
               const piece = pieceAt(square);
+              const motion = motions.find((move) => move.to === square);
+              const sourceIndex = motion ? squares.indexOf(motion.from) : index;
+              const droppedHere =
+                motion &&
+                dropOrigin?.fen === position.before &&
+                dropOrigin.from === motion.from &&
+                dropOrigin.to === square;
 
               const isSelected = activeSelectedSquare === square;
 
@@ -287,21 +388,24 @@ export function ChessBoard_component({
                     isDark ? styles.darkSquare : styles.lightSquare,
                     isSelected && styles.selectedSquare,
                     isLastMove && styles.lastMoveSquare,
+                    motion && styles.movingSquare,
                   ]}
                 >
                   {piece && (
-                    <View
-                      accessible
-                      accessibilityRole="image"
-                      pointerEvents="none"
-                      style={[
-                        styles.piece,
-                        visibleDrag === square && styles.hiddenPiece,
-                      ]}
-                      accessibilityLabel={`${piece.color === 'w' ? 'White' : 'Black'} ${piece.type} on ${square}`}
-                    >
-                      <PieceArtwork piece={piece} />
-                    </View>
+                    <SlidingPiece
+                      piece={piece}
+                      motionKey={`${fen}-${orientation}-${size}`}
+                      offsetX={
+                        ((sourceIndex % 8) - column) * (size / 8) +
+                        (droppedHere ? dropOrigin.x : 0)
+                      }
+                      offsetY={
+                        (Math.floor(sourceIndex / 8) - row) * (size / 8) +
+                        (droppedHere ? dropOrigin.y : 0)
+                      }
+                      delay={(motion?.step ?? 0) * MOVE_ANIMATION_MS}
+                      hidden={visibleDrag === square}
+                    />
                   )}
 
                   {isLegalDestination && (
@@ -311,9 +415,45 @@ export function ChessBoard_component({
                       style={styles.legalMoveDot}
                     />
                   )}
+                  {labels && column === 0 && (
+                    <Text
+                      testID={`rank-label-${square}`}
+                      accessible={false}
+                      pointerEvents="none"
+                      style={[
+                        styles.coordinate,
+                        styles.rankLabel,
+                        { color: isDark ? '#F0D9B5' : '#B58863' },
+                      ]}
+                    >
+                      {square[1]}
+                    </Text>
+                  )}
+                  {labels && row === 7 && (
+                    <Text
+                      testID={`file-label-${square}`}
+                      accessible={false}
+                      pointerEvents="none"
+                      style={[
+                        styles.coordinate,
+                        styles.fileLabel,
+                        { color: isDark ? '#F0D9B5' : '#B58863' },
+                      ]}
+                    >
+                      {square[0]}
+                    </Text>
+                  )}
                 </Pressable>
               );
             })}
+            {visibleDrag && (
+              <Animated.View
+                testID="chessboard-hover"
+                pointerEvents="none"
+                accessible={false}
+                style={[styles.hoverSquare, hoverStyle]}
+              />
+            )}
             {draggedPiece && (
               <Animated.View
                 pointerEvents="none"
@@ -333,17 +473,6 @@ export function ChessBoard_component({
             )}
           </View>
         </GestureDetector>
-        {/* File labels */}
-
-        {labels && (
-          <View style={styles.fileRow}>
-            {files.map((file) => (
-              <Text key={file} style={styles.fileLabel}>
-                {file}
-              </Text>
-            ))}
-          </View>
-        )}
       </View>
     </View>
   );
@@ -352,25 +481,10 @@ export function ChessBoard_component({
 const styles = StyleSheet.create({
   wrap: {
     width: '100%',
-    //aspectRatio: 1,
-    flexDirection: 'row',
-  },
-
-  rankLabels: {
-    justifyContent: 'space-around',
-    paddingRight: 4,
-    paddingBottom: 18,
-  },
-
-  rankLabel: {
-    fontSize: 9,
-    color: 'rgba(255,255,255,0.5)',
-    fontWeight: fontWeights.bold,
-    textAlign: 'center',
   },
 
   boardContainer: {
-    flex: 1,
+    width: '100%',
   },
 
   board: {
@@ -379,7 +493,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     overflow: 'hidden',
-    borderRadius: radii.md,
   },
 
   square: {
@@ -413,12 +526,20 @@ const styles = StyleSheet.create({
   hiddenPiece: {
     opacity: 0,
   },
+  movingSquare: { zIndex: 1 },
+  hoverSquare: {
+    position: 'absolute',
+    width: '12.5%',
+    height: '12.5%',
+    backgroundColor: 'rgba(255, 251, 0, 0.6)',
+    zIndex: 2,
+  },
 
   draggedPiece: {
     position: 'absolute',
     width: '12.5%',
     height: '12.5%',
-    zIndex: 1,
+    zIndex: 3,
   },
 
   legalMoveDot: {
@@ -429,19 +550,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.35)',
   },
 
-  fileRow: {
-    width: '100%',
-    flexDirection: 'row',
-    height: 18,
-  },
-
-  fileLabel: {
-    flex: 1,
+  coordinate: {
+    position: 'absolute',
     fontSize: 9,
-    color: 'rgba(255,255,255,0.5)',
-    fontWeight: fontWeights.bold,
-    textAlign: 'center',
-    paddingTop: 4,
+    lineHeight: 11,
+    fontWeight: '400',
+    includeFontPadding: false,
+  },
+  rankLabel: { top: 2, left: 2 },
+  fileLabel: {
+    bottom: 1,
+    right: 3,
   },
 
   errorContainer: {
