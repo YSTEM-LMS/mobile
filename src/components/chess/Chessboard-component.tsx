@@ -57,7 +57,10 @@ function legalMovesFrom(game: Chess | null, from: Square | null) {
 function PieceArtwork({ piece }: { piece: Piece }) {
   const key = (piece.color +
     piece.type.toUpperCase()) as keyof typeof standardPieces;
-  return <SvgXml xml={standardPieces[key]} width="100%" height="100%" />;
+  // Recreate native SVG paths when a capture changes the piece artwork.
+  return (
+    <SvgXml key={key} xml={standardPieces[key]} width="100%" height="100%" />
+  );
 }
 
 function SlidingPiece({

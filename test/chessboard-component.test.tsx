@@ -1,6 +1,8 @@
 import { act, render, fireEvent, within } from '@testing-library/react-native';
 import { ChessBoard_component } from '@/components/chess/Chessboard-component';
 import { StyleSheet } from 'react-native';
+import { Chess } from 'chess.js';
+import { SvgXml } from 'react-native-svg';
 import {
   Gesture,
   type GestureStateChangeEvent,
@@ -12,6 +14,29 @@ const STARTING_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 describe('ChessBoard_component', () => {
   afterEach(() => jest.restoreAllMocks());
+
+  test.each([
+    ['w', 'd4', 'd5', 'Black', 'White'],
+    ['b', 'd5', 'd4', 'White', 'Black'],
+  ] as const)(
+    '%s queen capture replaces the old SVG instead of reusing its native paths',
+    (turn, from, to, capturedColor, movingColor) => {
+      const game = new Chess(`8/7k/8/3q4/3Q4/8/8/K7 ${turn} - - 0 1`);
+      const screen = render(<ChessBoard_component fen={game.fen()} />);
+      const capturedSvg = screen
+        .getByLabelText(`${capturedColor} q on ${to}`)
+        .findByType(SvgXml);
+
+      game.move({ from, to });
+      screen.rerender(<ChessBoard_component fen={game.fen()} />);
+
+      expect(screen.queryByLabelText(`${capturedColor} q on ${to}`)).toBeNull();
+      expect(screen.queryByLabelText(`${movingColor} q on ${from}`)).toBeNull();
+      expect(
+        screen.getByLabelText(`${movingColor} q on ${to}`).findByType(SvgXml),
+      ).not.toBe(capturedSvg);
+    },
+  );
 
   function gesturePoint(x: number, y: number) {
     return { x, y } as GestureStateChangeEvent<PanGestureHandlerEventPayload>;
