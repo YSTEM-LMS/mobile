@@ -1,6 +1,8 @@
-import { act, render, fireEvent } from '@testing-library/react-native';
+import { act, render, fireEvent, within } from '@testing-library/react-native';
 import { ChessBoard_component } from '@/components/chess/Chessboard-component';
 import { StyleSheet } from 'react-native';
+import { Chess } from 'chess.js';
+import { SvgXml } from 'react-native-svg';
 import {
   Gesture,
   type GestureStateChangeEvent,
@@ -12,6 +14,29 @@ const STARTING_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 describe('ChessBoard_component', () => {
   afterEach(() => jest.restoreAllMocks());
+
+  test.each([
+    ['w', 'd4', 'd5', 'Black', 'White'],
+    ['b', 'd5', 'd4', 'White', 'Black'],
+  ] as const)(
+    '%s queen capture replaces the old SVG instead of reusing its native paths',
+    (turn, from, to, capturedColor, movingColor) => {
+      const game = new Chess(`8/7k/8/3q4/3Q4/8/8/K7 ${turn} - - 0 1`);
+      const screen = render(<ChessBoard_component fen={game.fen()} />);
+      const capturedSvg = screen
+        .getByLabelText(`${capturedColor} q on ${to}`)
+        .findByType(SvgXml);
+
+      game.move({ from, to });
+      screen.rerender(<ChessBoard_component fen={game.fen()} />);
+
+      expect(screen.queryByLabelText(`${capturedColor} q on ${to}`)).toBeNull();
+      expect(screen.queryByLabelText(`${movingColor} q on ${from}`)).toBeNull();
+      expect(
+        screen.getByLabelText(`${movingColor} q on ${to}`).findByType(SvgXml),
+      ).not.toBe(capturedSvg);
+    },
+  );
 
   function gesturePoint(x: number, y: number) {
     return { x, y } as GestureStateChangeEvent<PanGestureHandlerEventPayload>;
@@ -71,6 +96,41 @@ describe('ChessBoard_component', () => {
     expect(squares).toHaveLength(64);
     expect(squares[0].props.accessibilityLabel).toBe('Chess square h1');
     expect(squares[63].props.accessibilityLabel).toBe('Chess square a8');
+  });
+
+  test.each([
+    ['white', 'a8', '8', 'h1', 'h'],
+    ['black', 'h1', '1', 'a8', 'a'],
+  ] as const)(
+    'Coordinates stay inside the edge squares in %s orientation',
+    (orientation, rankSquare, rank, fileSquare, file) => {
+      const screen = render(
+        <ChessBoard_component fen={STARTING_FEN} orientation={orientation} />,
+      );
+      expect(screen.getAllByTestId(/^rank-label-/)).toHaveLength(8);
+      expect(screen.getAllByTestId(/^file-label-/)).toHaveLength(8);
+      const rankLabel = within(
+        screen.getByLabelText(`Chess square ${rankSquare}`),
+      ).getByTestId(`rank-label-${rankSquare}`);
+      const fileLabel = within(
+        screen.getByLabelText(`Chess square ${fileSquare}`),
+      ).getByTestId(`file-label-${fileSquare}`);
+      expect(rankLabel.props.children).toBe(rank);
+      expect(fileLabel.props.children).toBe(file);
+      expect(rankLabel.props.pointerEvents).toBe('none');
+      expect(fileLabel.props.pointerEvents).toBe('none');
+      expect(StyleSheet.flatten(rankLabel.props.style).color).toBe('#B58863');
+      expect(StyleSheet.flatten(fileLabel.props.style).color).toBe('#B58863');
+    },
+  );
+
+  test('Coordinates can be hidden without hiding squares or pieces', () => {
+    const screen = render(
+      <ChessBoard_component fen={STARTING_FEN} labels={false} />,
+    );
+    expect(screen.queryAllByTestId(/^(rank|file)-label-/)).toHaveLength(0);
+    expect(screen.getAllByLabelText(/^Chess square /)).toHaveLength(64);
+    expect(screen.getByLabelText('White p on e2')).toBeTruthy();
   });
 
   test('Selecting a piece highlights legal destinations', () => {
@@ -171,6 +231,50 @@ describe('ChessBoard_component', () => {
       ).toBeUndefined();
     },
   );
+
+  test('Drag target highlighting disappears when a gesture is canceled', async () => {
+    const pan = jest.spyOn(Gesture, 'Pan');
+    const onMove = jest.fn();
+    const screen = render(
+      <ChessBoard_component fen={STARTING_FEN} onMove={onMove} />,
+    );
+    fireEvent(screen.getByTestId('chessboard-grid'), 'layout', {
+      nativeEvent: { layout: { width: 320 } },
+    });
+    const gesture = pan.mock.results.at(-1)?.value as PanGesture;
+    await act(async () => {
+      gesture.handlers.onBegin?.(gesturePoint(180, 260));
+      gesture.handlers.onStart?.(gesturePoint(180, 260));
+    });
+    expect(screen.getByTestId('chessboard-hover').props.pointerEvents).toBe(
+      'none',
+    );
+    await act(async () => {
+      gesture.handlers.onUpdate?.({
+        ...gesturePoint(180, 180),
+        translationX: 0,
+        translationY: -80,
+      });
+      gesture.handlers.onFinalize?.(gesturePoint(180, 180), false);
+    });
+    expect(screen.queryByTestId('chessboard-hover')).toBeNull();
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  test('Parent position updates render the destination even in read-only mode', () => {
+    const screen = render(<ChessBoard_component fen={STARTING_FEN} disabled />);
+    fireEvent(screen.getByTestId('chessboard-grid'), 'layout', {
+      nativeEvent: { layout: { width: 320 } },
+    });
+    screen.rerender(
+      <ChessBoard_component
+        fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        disabled
+      />,
+    );
+    expect(screen.getByLabelText('White p on e4')).toBeTruthy();
+    expect(screen.queryByLabelText('White p on e2')).toBeNull();
+  });
 
   test('Disabled mode prevents moves', () => {
     const onMove = jest.fn();

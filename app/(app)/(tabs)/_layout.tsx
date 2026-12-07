@@ -43,7 +43,6 @@ export default function TabsLayout() {
           borderTopColor: theme.colors.border,
           borderTopWidth: 1,
           paddingTop: spacing.xs,
-          height: 60,
         },
         tabBarItemStyle: { paddingVertical: 4 },
       }}
